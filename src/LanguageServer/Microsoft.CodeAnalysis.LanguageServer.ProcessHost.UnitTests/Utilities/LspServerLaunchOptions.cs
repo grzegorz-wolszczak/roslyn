@@ -13,6 +13,8 @@ internal sealed record LspServerLaunchOptions
     public bool IncludeDevKitComponents { get; init; }
     public bool DebugLsp { get; init; }
 
+    public string? ThinClientPath { get; init; }
+
     /// <summary>
     /// Whether the editor transport is a named pipe (the default) or stdio. In single-server mode the thin client
     /// forwards this choice to the dedicated server it launches.

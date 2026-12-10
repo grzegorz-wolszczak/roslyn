@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using Microsoft.CodeAnalysis.LanguageServer.UnitTests;
 using Roslyn.Test.Utilities;
 using StreamJsonRpc;
 using StreamJsonRpc.Protocol;
@@ -21,6 +22,38 @@ public sealed class SingleServerLifecycleTests(ITestOutputHelper testOutputHelpe
         => CreateLanguageServerAsync(
             LspWorkspaceContent.Empty,
             new LspServerLaunchOptions { UseNamedPipe = useNamedPipe, ClientProcessId = clientProcessId });
+
+    [ConditionalFact(typeof(WindowsOnly))]
+    public async Task StartAsync_LongServerPath_Initializes()
+        => await StartFromLongPathAsync(daemonMode: false);
+
+    [ConditionalFact(typeof(WindowsOnly))]
+    public async Task StartAsync_LongDaemonPath_Initializes()
+        => await StartFromLongPathAsync(daemonMode: true);
+
+    private async Task StartFromLongPathAsync(bool daemonMode)
+    {
+        var source = TestPaths.GetLanguageServerDirectory();
+        var destination = Path.Combine(TempRoot.CreateDirectory().Path, new string('a', 150), new string('b', 150));
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(destination, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+
+        await using var client = await CreateLanguageServerAsync(
+            LspWorkspaceContent.Empty,
+            new LspServerLaunchOptions
+            {
+                UseNamedPipe = false,
+                ThinClientPath = Path.Combine(destination, "roslyn-language-server.dll"),
+                DaemonMode = daemonMode,
+                DaemonKeepAlive = 0,
+                DaemonPipeName = Guid.NewGuid().ToString("N"),
+            });
+        await client.ShutdownAndExitAsync();
+    }
 
     [Theory, CombinatorialData]
     [WorkItem("https://github.com/dotnet/roslyn/issues/84828")]

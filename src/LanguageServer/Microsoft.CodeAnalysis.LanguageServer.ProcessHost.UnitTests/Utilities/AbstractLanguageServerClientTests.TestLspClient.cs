@@ -530,7 +530,7 @@ public partial class AbstractLanguageServerClientTests
         // since unit tests may be running against preview builds of the .NET SDK.
         processStartInfo.Environment["DOTNET_ROLL_FORWARD_TO_PRERELEASE"] = "1";
 
-        processStartInfo.ArgumentList.Add(TestPaths.GetThinClientPath());
+        processStartInfo.ArgumentList.Add(launchOptions.ThinClientPath ?? TestPaths.GetThinClientPath());
 
         if (pipePath is not null)
         {

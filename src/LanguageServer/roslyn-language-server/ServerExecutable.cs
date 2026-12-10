@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.CodeAnalysis.Shared.Utilities;
 
 namespace Microsoft.CodeAnalysis.LanguageServer.Client;
@@ -90,6 +91,18 @@ internal sealed class ServerExecutable
         // same .NET.
         var dotNetRoot = GetCurrentProcessDotNetRoot()
             ?? RuntimeHostInfo.GetToolDotNetRoot(StandardBuildEnvironment.Instance, logger: null);
+        if (OperatingSystem.IsWindows() && FileName.Length >= 260)
+        {
+            // Process.Start cannot launch an executable whose path exceeds MAX_PATH on Windows.
+            // Run the adjacent framework-dependent assembly through the current .NET host instead.
+            dotNetRoot ??= Directory.GetParent(RuntimeEnvironment.GetRuntimeDirectory().TrimEnd(Path.DirectorySeparatorChar))
+                ?.Parent?.Parent?.FullName;
+            startInfo.FileName = dotNetRoot is null
+                ? RuntimeHostInfo.DotNetHostExecutableName
+                : Path.Combine(dotNetRoot, RuntimeHostInfo.DotNetHostExecutableName);
+            startInfo.ArgumentList.Add(Path.ChangeExtension(FileName, ".dll"));
+        }
+
         if (dotNetRoot is not null)
         {
             // Clear any inherited DOTNET_ROOT* variants (e.g. DOTNET_ROOT_X64) so they can't override the value we set.
